@@ -1,16 +1,15 @@
-// FitHub - Gym Management & Fitness SaaS
-// Prisma Schema for PostgreSQL
+// FitHub — Gym platform schema
+// Local development uses SQLite (zero setup). For production switch
+// `provider` to "postgresql" and point DATABASE_URL at your server.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
-
-// ==================== ENUMS ====================
 
 enum Role {
   ADMIN
@@ -35,177 +34,168 @@ enum DayOfWeek {
   FRIDAY
 }
 
-// ==================== AUTH MODELS ====================
-
-model Account {
-  id                String  @id @default(cuid())
-  userId            String
-  type              String
-  provider          String
-  providerAccountId String
-  refresh_token     String? @db.Text
-  access_token      String? @db.Text
-  expires_at        Int?
-  token_type        String?
-  scope             String?
-  id_token          String? @db.Text
-  session_state     String?
-  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([provider, providerAccountId])
-}
-
-model Session {
-  id           String   @id @default(cuid())
-  sessionToken String   @unique
-  userId       String
-  expires      DateTime
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model VerificationToken {
-  identifier String
-  token      String   @unique
-  expires    DateTime
-
-  @@unique([identifier, token])
-}
-
-// ==================== CORE MODELS ====================
-
 model User {
   id            String    @id @default(cuid())
   name          String
   email         String    @unique
   passwordHash  String
-  image         String?
-  emailVerified DateTime?
   role          Role      @default(MEMBER)
   phone         String?
   gender        String?
   dateOfBirth   DateTime?
-  height        Float?    // in cm
-  currentWeight Float?    // in kg
-  targetWeight  Float?    // in kg
+  height        Float? // cm
+  currentWeight Float? // kg
+  targetWeight  Float? // kg
+  bio           String?
+  specialty     String? // trainers
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  // Relationships
-  gymId         String?
-  gym           Gym?      @relation("GymMembers", fields: [gymId], references: [id])
-  ownedGyms     Gym[]     @relation("GymOwner")
-  trainerId     String?
-  trainer       User?     @relation("TrainerMembers", fields: [trainerId], references: [id])
-  trainees      User[]    @relation("TrainerMembers")
+  gymId     String?
+  gym       Gym?    @relation("GymMembers", fields: [gymId], references: [id], onDelete: SetNull)
+  ownedGyms Gym[]   @relation("GymOwner")
+  trainerId String?
+  trainer   User?   @relation("TrainerMembers", fields: [trainerId], references: [id], onDelete: SetNull)
+  trainees  User[]  @relation("TrainerMembers")
 
-  accounts      Account[]
-  sessions      Session[]
   subscriptions Subscription[]
   workoutPlans  WorkoutPlan[]  @relation("MemberWorkouts")
   createdPlans  WorkoutPlan[]  @relation("TrainerWorkouts")
   weightLogs    WeightLog[]
+
+  @@index([gymId])
+  @@index([trainerId])
 }
 
 model Gym {
-  id          String   @id @default(cuid())
-  name        String
-  logo        String?
-  description String?  @db.Text
-  address     String?
-  city        String?
-  phone       String?
-  email       String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String   @id @default(cuid())
+  name         String
+  description  String?
+  image        String?
+  address      String?
+  city         String?
+  phone        String?
+  email        String?
+  openingHours String?
+  amenities    Json? // string[]
+  rating       Float    @default(5)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  // Relationships
-  ownerId     String
-  owner       User     @relation("GymOwner", fields: [ownerId], references: [id])
-  members     User[]   @relation("GymMembers")
-  plans       SubscriptionPlan[]
+  ownerId       String
+  owner         User               @relation("GymOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members       User[]             @relation("GymMembers")
+  plans         SubscriptionPlan[]
   subscriptions Subscription[]
+  messages      ContactMessage[]
+
+  @@index([city])
 }
 
 model SubscriptionPlan {
-  id            String   @id @default(cuid())
-  name          String
-  description   String?  @db.Text
-  durationDays  Int
-  price         Float
-  currency      String   @default("USD")
-  features      String[] @default([])
-  isActive      Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id           String   @id @default(cuid())
+  name         String
+  description  String?
+  durationDays Int
+  price        Float
+  currency     String   @default("USD")
+  features     Json? // string[]
+  isPopular    Boolean  @default(false)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  // Relationships
   gymId         String
-  gym           Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  gym           Gym            @relation(fields: [gymId], references: [id], onDelete: Cascade)
   subscriptions Subscription[]
+
+  @@index([gymId])
 }
 
 model Subscription {
-  id        String             @id @default(cuid())
-  status    SubscriptionStatus @default(PENDING)
-  startDate DateTime           @default(now())
-  endDate   DateTime
-  createdAt DateTime           @default(now())
-  updatedAt DateTime           @updatedAt
+  id         String             @id @default(cuid())
+  status     SubscriptionStatus @default(PENDING)
+  startDate  DateTime           @default(now())
+  endDate    DateTime
+  pricePaid  Float              @default(0)
+  approvedAt DateTime?
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
 
-  // Relationships
-  userId    String
-  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  gymId     String
-  gym       Gym                @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  planId    String
-  plan      SubscriptionPlan   @relation(fields: [planId], references: [id])
+  userId String
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gymId  String
+  gym    Gym              @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  planId String
+  plan   SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([gymId, status])
 }
 
 model WorkoutPlan {
   id        String    @id @default(cuid())
   title     String
   dayOfWeek DayOfWeek
-  notes     String?   @db.Text
+  notes     String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
-  // Relationships
   memberId  String
-  member    User      @relation("MemberWorkouts", fields: [memberId], references: [id], onDelete: Cascade)
+  member    User       @relation("MemberWorkouts", fields: [memberId], references: [id], onDelete: Cascade)
   trainerId String
-  trainer   User      @relation("TrainerWorkouts", fields: [trainerId], references: [id])
+  trainer   User       @relation("TrainerWorkouts", fields: [trainerId], references: [id], onDelete: Cascade)
   exercises Exercise[]
+
+  @@index([memberId])
+  @@index([trainerId])
 }
 
 model Exercise {
-  id            String      @id @default(cuid())
-  name          String
-  sets          Int
-  reps          Int
-  weight        Float?      // in kg
-  restSeconds   Int?
-  notes         String?
-  order         Int         @default(0)
-  isCompleted   Boolean     @default(false)
-  completedAt   DateTime?
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  id          String    @id @default(cuid())
+  name        String
+  sets        Int
+  reps        Int
+  weight      Float?
+  restSeconds Int?
+  notes       String?
+  order       Int       @default(0)
+  isCompleted Boolean   @default(false)
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  // Relationships
   workoutPlanId String
   workoutPlan   WorkoutPlan @relation(fields: [workoutPlanId], references: [id], onDelete: Cascade)
 }
 
 model WeightLog {
   id        String   @id @default(cuid())
-  weight    Float    // in kg
-  bodyFat   Float?   // percentage
+  weight    Float
+  bodyFat   Float?
   notes     String?
   date      DateTime @default(now())
   createdAt DateTime @default(now())
 
-  // Relationships
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  subject   String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  gymId String
+  gym   Gym    @relation(fields: [gymId], references: [id], onDelete: Cascade)
+
+  @@index([gymId, isRead])
 }

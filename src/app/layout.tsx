@@ -1,30 +1,34 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Cairo, Inter, Oswald } from "next/font/google";
+import { getI18n } from "@/lib/i18n/server";
+import { I18nProvider } from "@/lib/i18n/client";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "FitHub — Gym Management & Fitness Platform",
-  description:
-    "Join the best gyms, get personalized workout plans, track your progress, and manage your fitness journey — all in one platform.",
-  keywords: ["gym", "fitness", "workout", "health", "training", "membership"],
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const cairo = Cairo({ subsets: ["arabic", "latin"], variable: "--font-cairo", display: "swap" });
+const oswald = Oswald({ subsets: ["latin"], variable: "--font-oswald", weight: ["500", "600", "700"], display: "swap" });
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: { default: `FitHub — ${t.home.heroBadge}`, template: "%s · FitHub" },
+    description: t.home.heroSubtitle,
+    keywords: ["gym", "fitness", "workout", "personal trainer", "membership", "نادي رياضي", "جيم"],
+  };
+}
+
+export const viewport: Viewport = {
+  themeColor: "#0b0b0c",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const { locale, t, dir } = await getI18n();
   return (
-    <html lang="en" dir="ltr">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html lang={locale} dir={dir} className={`${inter.variable} ${cairo.variable} ${oswald.variable}`}>
       <body>
-        {children}
+        <I18nProvider locale={locale} t={t}>
+          {children}
+        </I18nProvider>
       </body>
     </html>
   );
