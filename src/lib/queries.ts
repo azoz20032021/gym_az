@@ -8,7 +8,7 @@ export type GymListItem = Awaited<ReturnType<typeof listGyms>>[number];
 /** Public gym listing with member/trainer counts and the cheapest active plan. */
 export async function listGyms(opts: { q?: string; city?: string; take?: number; orderByRating?: boolean } = {}) {
   const where: Prisma.GymWhereInput = { isActive: true };
-  if (opts.q) where.name = { contains: opts.q };
+  if (opts.q) where.name = { contains: opts.q, mode: "insensitive" };
   if (opts.city) where.city = opts.city;
 
   const gyms = await prisma.gym.findMany({

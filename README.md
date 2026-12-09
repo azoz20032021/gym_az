@@ -30,13 +30,15 @@ FitHub is a gym platform for **gym owners**, **trainers** and **members**. It ha
 ## Tech stack
 
 - Next.js 16 (App Router, Server Actions), React 19 and Tailwind CSS v4
-- Prisma with SQLite for development, and PostgreSQL when you move to a server
+- Prisma with PostgreSQL (Neon, Vercel Postgres, Supabase, or any PostgreSQL server)
 - Built-in login with an HMAC-signed session cookie and bcrypt-hashed passwords
 - Recharts for charts and Zod for validation
 
 ## Setup
 
-Requirements: Node.js 20 or newer.
+Requirements: Node.js 20 or newer, and a PostgreSQL database. Neon's free plan is enough.
+
+Copy `.env.example` to `.env` and fill in `DATABASE_URL` and `AUTH_SECRET`.
 
 ```powershell
 npm install
@@ -52,7 +54,7 @@ npm run dev
 
 Then open http://localhost:3000.
 
-`npm run setup` creates the database and loads the demo data. To wipe it and start over:
+`npm run setup` creates the tables and loads the demo data. To wipe it and start over:
 
 ```powershell
 npm run db:reset
@@ -62,7 +64,7 @@ npm run db:reset
 
 | Variable | Description |
 | --- | --- |
-| `DATABASE_URL` | Database connection. Default is `file:./dev.db` |
+| `DATABASE_URL` | PostgreSQL connection string |
 | `AUTH_SECRET` | Random string, at least 32 characters, used to sign sessions. **Change it in production** |
 
 See `.env.example`.
@@ -81,10 +83,11 @@ The login page also has quick-login buttons for these accounts.
 
 ## Moving to production
 
-1. **Database:** in `prisma/schema.prisma`, change `provider = "sqlite"` to `provider = "postgresql"`, then set `DATABASE_URL` to your PostgreSQL connection string and run `npx prisma db push`.
-2. Set a new, strong `AUTH_SECRET`.
-3. `npm run build` then `npm start`, or deploy to Vercel.
-4. Remove or change the demo accounts after the first run.
+1. In Vercel → project → **Storage**, create a **Neon** (Postgres) database and connect it to the project. This sets `DATABASE_URL` for you.
+2. In **Settings → Environment Variables**, add `AUTH_SECRET` with a long random value.
+3. Redeploy. On Vercel the `vercel-build` script creates or updates the tables (`prisma db push`) and loads the demo data when the database is empty. It never wipes existing data.
+4. To run the project locally against the same database, put that `DATABASE_URL` in your local `.env`.
+5. Remove or change the demo accounts after the first run.
 
 ## Replace before launch
 

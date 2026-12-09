@@ -1,13 +1,13 @@
 // FitHub — Gym platform schema
-// Local development uses SQLite (zero setup). For production switch
-// `provider` to "postgresql" and point DATABASE_URL at your server.
+// PostgreSQL (e.g. Neon / Vercel Postgres / Supabase). Set DATABASE_URL in .env
+// locally and in the hosting provider's environment variables.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 

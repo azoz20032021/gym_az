@@ -24,7 +24,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
       where: {
         gymId: gym.id,
         role: "MEMBER",
-        ...(q.trim() ? { OR: [{ name: { contains: q.trim() } }, { email: { contains: q.trim() } }] } : {}),
+        ...(q.trim() ? { OR: [{ name: { contains: q.trim(), mode: "insensitive" } }, { email: { contains: q.trim(), mode: "insensitive" } }] } : {}),
       },
       orderBy: { name: "asc" },
       include: {
